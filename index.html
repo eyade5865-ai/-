@@ -138,7 +138,6 @@
     .search-box {
       flex: 1;
       max-width: 320px;
-      position: relative;
     }
 
     .search-box input {
@@ -183,6 +182,12 @@
       transform: translateY(-1px);
     }
 
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
     .btn-primary {
       background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
       color: #ffffff;
@@ -191,12 +196,6 @@
 
     .btn-danger {
       background: var(--danger);
-      color: #ffffff;
-      border: none;
-    }
-
-    .btn-success {
-      background: var(--success);
       color: #ffffff;
       border: none;
     }
@@ -923,7 +922,7 @@
           <span id="themeIcon">☀️</span>
         </button>
 
-        <button class="btn desktop-only" id="adminHeaderBtn" style="display:none;" onclick="openAdminModal()">
+        <button class="btn desktop-only" id="adminHeaderBtn" style="display:none;" onclick="openAdminModal('products')">
           ⚙️ الأدمن
         </button>
 
@@ -965,7 +964,7 @@
     <a class="btn" href="#offersSection" onclick="closeAllDrawers()">🔥 العروض</a>
     <a class="btn" href="#productsSection" onclick="closeAllDrawers()">🎮 المنتجات</a>
 
-    <button class="btn" id="mobileAdminBtn" style="display:none;" onclick="closeAllDrawers(); openAdminModal();">
+    <button class="btn" id="mobileAdminBtn" style="display:none;" onclick="closeAllDrawers(); openAdminModal('products');">
       ⚙️ لوحة الأدمن
     </button>
     <button class="btn" id="mobileAccountBtn" style="display:none;" onclick="closeAllDrawers(); openAccountModal('profile');">
@@ -994,7 +993,7 @@
         <span>الإجمالي:</span>
         <strong class="price" id="cartTotalText">0 ج.م</strong>
       </div>
-      <button class="btn btn-primary" style="width:100%;" onclick="checkoutCart()">
+      <button class="btn btn-primary" style="width:100%;" id="checkoutBtn" onclick="checkoutCart()">
         إتمام الطلب الآن
       </button>
     </div>
@@ -1014,7 +1013,7 @@
       <div>
         <h1>أهلاً بك في <span style="color:var(--accent-1);">Websaid Store</span></h1>
         <p>
-          متجر الجيمنج الخاص بك بأسعار الجنيه المصري (ج.م). تصفح المنتجات، شاهد صورها وتقييمات العملاء، وأدر متجرك وعروضك وطلباتك بسهولة.
+          متجر الجيمنج الخاص بك بأسعار الجنيه المصري (ج.م) ومربوط بقاعدة بيانات سحابية لتظهر المنتجات والعروض والطلبات على جميع الأجهزة فوراً.
         </p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <a href="#productsSection" class="btn btn-primary">تصفح المنتجات</a>
@@ -1035,8 +1034,8 @@
           <span>بالجنيه المصري</span>
         </div>
         <div class="stat-box">
-          <strong>3 صور</strong>
-          <span>لكل منتج</span>
+          <strong>Live Sync</strong>
+          <span>مزامنة فورية</span>
         </div>
       </div>
     </section>
@@ -1320,7 +1319,36 @@
 
   <div class="toast" id="toast"></div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      getDocs,
+      query,
+      where
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAb44FUHwO8zUNjCjKAo9VenHjcKJ3Lgkc",
+      authDomain: "wepyffff.firebaseapp.com",
+      projectId: "wepyffff",
+      storageBucket: "wepyffff.firebasestorage.app",
+      messagingSenderId: "323735410029",
+      appId: "1:323735410029:web:94799ebb2ad53344287664",
+      measurementId: "G-PEG1Z6GGY6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    try { getAnalytics(app); } catch (_) {}
+    const db = getFirestore(app);
+
     const ADMIN_PHONE = "01019339230";
     const ADMIN_PASS = "1122@";
     const FALLBACK_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
@@ -1332,36 +1360,30 @@
 
     const STORAGE_KEYS = {
       theme: "websaid_theme_v1",
-      products: "websaid_products_v1",
-      users: "websaid_users_v1",
       currentUser: "websaid_current_user_v1",
-      cart: "websaid_cart_v1",
-      orders: "websaid_orders_v1",
-      offers: "websaid_offers_v1"
+      cart: "websaid_cart_v1"
     };
 
     let state = {
       theme: localStorage.getItem(STORAGE_KEYS.theme) || "dark",
-      products: JSON.parse(localStorage.getItem(STORAGE_KEYS.products) || "[]"),
-      users: JSON.parse(localStorage.getItem(STORAGE_KEYS.users) || "[]"),
+      products: [],
+      orders: [],
+      offers: [],
       currentUser: JSON.parse(localStorage.getItem(STORAGE_KEYS.currentUser) || "null"),
       cart: JSON.parse(localStorage.getItem(STORAGE_KEYS.cart) || "[]"),
-      orders: JSON.parse(localStorage.getItem(STORAGE_KEYS.orders) || "[]"),
-      offers: JSON.parse(localStorage.getItem(STORAGE_KEYS.offers) || "[]"),
       selectedCategory: "الكل",
       searchQuery: "",
       sortBy: "newest",
-      formImages: ["", "", ""]
+      formImages: ["", "", ""],
+      activeProductModalId: null,
+      activeAdminTab: "products",
+      activeAccountTab: "profile"
     };
 
-    function persistAll() {
+    function persistLocal() {
       localStorage.setItem(STORAGE_KEYS.theme, state.theme);
-      localStorage.setItem(STORAGE_KEYS.products, JSON.stringify(state.products));
-      localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(state.users));
       localStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(state.currentUser));
       localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(state.cart));
-      localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(state.orders));
-      localStorage.setItem(STORAGE_KEYS.offers, JSON.stringify(state.offers));
     }
 
     function showToast(msg) {
@@ -1384,7 +1406,7 @@
     function applyTheme() {
       document.documentElement.setAttribute("data-theme", state.theme);
       document.getElementById("themeIcon").textContent = state.theme === "dark" ? "☀️" : "🌙";
-      localStorage.setItem(STORAGE_KEYS.theme, state.theme);
+      persistLocal();
     }
 
     document.getElementById("themeToggleBtn").addEventListener("click", () => {
@@ -1405,39 +1427,40 @@
       document.getElementById("drawerBackdrop").classList.add("open");
     });
 
-    function toggleCart(open) {
+    window.toggleCart = function(open) {
       closeAllDrawers();
       if (open) {
         renderCart();
         document.getElementById("cartDrawer").classList.add("open");
         document.getElementById("drawerBackdrop").classList.add("open");
       }
-    }
+    };
 
-    function openModal(id) {
+    window.openModal = function(id) {
       document.getElementById(id).classList.add("open");
-    }
+    };
 
-    function closeModal(id) {
+    window.closeModal = function(id) {
       document.getElementById(id).classList.remove("open");
-    }
+      if (id === "productModal") state.activeProductModalId = null;
+    };
 
     /* Auth */
-    function openAuthModal(tab = "login") {
+    window.openAuthModal = function(tab = "login") {
       switchAuthTab(tab);
       openModal("authModal");
-    }
+    };
 
-    function switchAuthTab(tab) {
+    window.switchAuthTab = function(tab) {
       const isLogin = tab === "login";
       document.getElementById("tabLoginBtn").classList.toggle("active", isLogin);
       document.getElementById("tabRegisterBtn").classList.toggle("active", !isLogin);
       document.getElementById("loginForm").style.display = isLogin ? "block" : "none";
       document.getElementById("registerForm").style.display = isLogin ? "none" : "block";
       document.getElementById("authModalTitle").textContent = isLogin ? "تسجيل الدخول" : "إنشاء حساب جديد";
-    }
+    };
 
-    function handleLogin(e) {
+    window.handleLogin = async function(e) {
       e.preventDefault();
       const phone = document.getElementById("loginPhone").value.trim();
       const pass = document.getElementById("loginPassword").value;
@@ -1449,32 +1472,39 @@
           address: "الإدارة",
           isAdmin: true
         };
-        persistAll();
+        persistLocal();
         updateAuthUI();
         closeModal("authModal");
         showToast("تم تسجيل الدخول كأدمن");
         return;
       }
 
-      const found = state.users.find((u) => u.phone === phone && u.password === pass);
-      if (!found) {
-        showToast("رقم الموبايل أو كلمة المرور غير صحيحة");
-        return;
+      try {
+        const q = query(collection(db, "users"), where("phone", "==", phone));
+        const snap = await getDocs(q);
+        const foundDoc = snap.docs.find((d) => d.data().password === pass);
+        if (!foundDoc) {
+          showToast("رقم الموبايل أو كلمة المرور غير صحيحة");
+          return;
+        }
+        const u = foundDoc.data();
+        state.currentUser = {
+          docId: foundDoc.id,
+          name: u.name,
+          phone: u.phone,
+          address: u.address,
+          isAdmin: false
+        };
+        persistLocal();
+        updateAuthUI();
+        closeModal("authModal");
+        showToast("أهلاً بك " + u.name);
+      } catch (err) {
+        showToast("تعذر الاتصال بقاعدة البيانات");
       }
+    };
 
-      state.currentUser = {
-        name: found.name,
-        phone: found.phone,
-        address: found.address,
-        isAdmin: false
-      };
-      persistAll();
-      updateAuthUI();
-      closeModal("authModal");
-      showToast("أهلاً بك " + found.name);
-    }
-
-    function handleRegister(e) {
+    window.handleRegister = async function(e) {
       e.preventDefault();
       const name = document.getElementById("regName").value.trim();
       const phone = document.getElementById("regPhone").value.trim();
@@ -1486,26 +1516,32 @@
         return;
       }
 
-      if (state.users.some((u) => u.phone === phone)) {
-        showToast("هذا الرقم مسجل بالفعل");
-        return;
+      try {
+        const q = query(collection(db, "users"), where("phone", "==", phone));
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          showToast("هذا الرقم مسجل بالفعل");
+          return;
+        }
+
+        const docId = "user_" + phone;
+        await setDoc(doc(db, "users", docId), { name, phone, address, password });
+        state.currentUser = { docId, name, phone, address, isAdmin: false };
+        persistLocal();
+        updateAuthUI();
+        closeModal("authModal");
+        showToast("تم إنشاء الحساب بنجاح");
+      } catch (err) {
+        showToast("حدث خطأ أثناء إنشاء الحساب");
       }
+    };
 
-      const newUser = { name, phone, address, password };
-      state.users.push(newUser);
-      state.currentUser = { name, phone, address, isAdmin: false };
-      persistAll();
-      updateAuthUI();
-      closeModal("authModal");
-      showToast("تم إنشاء الحساب بنجاح");
-    }
-
-    function logoutUser() {
+    window.logoutUser = function() {
       state.currentUser = null;
-      persistAll();
+      persistLocal();
       updateAuthUI();
       showToast("تم تسجيل الخروج");
-    }
+    };
 
     function updateAuthUI() {
       const loggedIn = Boolean(state.currentUser);
@@ -1535,7 +1571,7 @@
       if (heroBtn) {
         heroBtn.textContent = admin ? "فتح لوحة الأدمن" : loggedIn ? "حسابي وطلباتي" : "دخول الأدمن / العملاء";
         heroBtn.onclick = () => {
-          if (admin) openAdminModal();
+          if (admin) openAdminModal("products");
           else if (loggedIn) openAccountModal("orders");
           else openAuthModal("login");
         };
@@ -1548,7 +1584,7 @@
     }
 
     /* Customer Account & Orders */
-    function openAccountModal(tab = "profile") {
+    window.openAccountModal = function(tab = "profile") {
       if (!state.currentUser) {
         openAuthModal("login");
         return;
@@ -1558,9 +1594,10 @@
       document.getElementById("profAddress").value = state.currentUser.address || "";
       switchAccountTab(tab);
       openModal("accountModal");
-    }
+    };
 
-    function switchAccountTab(tab) {
+    window.switchAccountTab = function(tab) {
+      state.activeAccountTab = tab;
       const isProfile = tab === "profile";
       document.getElementById("accTabProfile").classList.toggle("active", isProfile);
       document.getElementById("accTabOrders").classList.toggle("active", !isProfile);
@@ -1568,32 +1605,30 @@
       document.getElementById("accountOrdersView").style.display = isProfile ? "none" : "block";
       document.getElementById("selectedOrderDetails").style.display = "none";
       if (!isProfile) renderUserOrders();
-    }
+    };
 
-    function saveProfileChanges(e) {
+    window.saveProfileChanges = async function(e) {
       e.preventDefault();
       if (!state.currentUser) return;
-      const oldPhone = state.currentUser.phone;
       const name = document.getElementById("profName").value.trim();
       const phone = document.getElementById("profPhone").value.trim();
       const address = document.getElementById("profAddress").value.trim();
 
-      state.currentUser.name = name;
-      state.currentUser.phone = phone;
-      state.currentUser.address = address;
-
-      const idx = state.users.findIndex((u) => u.phone === oldPhone);
-      if (idx !== -1) {
-        state.users[idx] = { ...state.users[idx], name, phone, address };
+      try {
+        const docId = state.currentUser.docId || ("user_" + state.currentUser.phone);
+        await setDoc(doc(db, "users", docId), { name, phone, address }, { merge: true });
+        state.currentUser = { ...state.currentUser, docId, name, phone, address };
+        persistLocal();
+        updateAuthUI();
+        showToast("تم تحديث بيانات حسابك");
+      } catch (err) {
+        showToast("تعذر حفظ التعديلات");
       }
-
-      persistAll();
-      updateAuthUI();
-      showToast("تم تحديث بيانات حسابك");
-    }
+    };
 
     function renderUserOrders() {
       const container = document.getElementById("userOrdersList");
+      if (!state.currentUser) return;
       const myOrders = state.orders.filter((o) => o.customerPhone === state.currentUser.phone);
 
       if (!myOrders.length) {
@@ -1616,7 +1651,7 @@
       `).join("");
     }
 
-    function showUserOrderDetails(orderId) {
+    window.showUserOrderDetails = function(orderId) {
       const order = state.orders.find((o) => o.id === orderId);
       if (!order) return;
       const box = document.getElementById("selectedOrderDetails");
@@ -1630,7 +1665,7 @@
         <p style="font-size:0.88rem;margin-bottom:6px;"><strong>رقم التليفون:</strong> ${order.customerPhone}</p>
         <p style="font-size:0.88rem;margin-bottom:10px;"><strong>العنوان:</strong> ${order.customerAddress}</p>
         <div style="border-top:1px solid var(--border-color);padding-top:10px;">
-          ${order.items.map((item) => `
+          ${(order.items || []).map((item) => `
             <div style="display:flex;justify-content:space-between;font-size:0.88rem;margin-bottom:6px;">
               <span>${item.name} × ${item.qty}</span>
               <strong>${formatEGP(item.price * item.qty)}</strong>
@@ -1642,7 +1677,7 @@
           <strong class="price">${formatEGP(order.total)}</strong>
         </div>
       `;
-    }
+    };
 
     /* Offers */
     function renderOffers() {
@@ -1669,41 +1704,46 @@
       `).join("");
     }
 
-    function saveOffer(e) {
+    window.saveOffer = async function(e) {
       e.preventDefault();
       if (!isAdminUser()) return;
+      const id = "off_" + Date.now();
       const offer = {
-        id: "off_" + Date.now(),
+        id,
         title: document.getElementById("offerTitle").value.trim(),
         badge: document.getElementById("offerBadge").value.trim(),
         desc: document.getElementById("offerDesc").value.trim(),
-        active: document.getElementById("offerActive").value === "true"
+        active: document.getElementById("offerActive").value === "true",
+        createdAt: Date.now()
       };
-      state.offers.unshift(offer);
-      persistAll();
-      document.getElementById("offerForm").reset();
-      renderOffers();
-      renderAdminOffers();
-      showToast("تم إضافة العرض");
-    }
+      try {
+        await setDoc(doc(db, "offers", id), offer);
+        document.getElementById("offerForm").reset();
+        showToast("تم إضافة العرض");
+      } catch (err) {
+        showToast("تعذر إضافة العرض");
+      }
+    };
 
-    function toggleOfferActive(id) {
+    window.toggleOfferActive = async function(id) {
       const offer = state.offers.find((o) => o.id === id);
       if (!offer) return;
-      offer.active = !offer.active;
-      persistAll();
-      renderOffers();
-      renderAdminOffers();
-      showToast(offer.active ? "تم تفعيل العرض" : "تم إخفاء العرض");
-    }
+      try {
+        await updateDoc(doc(db, "offers", id), { active: !offer.active });
+        showToast(!offer.active ? "تم تفعيل العرض" : "تم إخفاء العرض");
+      } catch (err) {
+        showToast("تعذر تحديث العرض");
+      }
+    };
 
-    function deleteOffer(id) {
-      state.offers = state.offers.filter((o) => o.id !== id);
-      persistAll();
-      renderOffers();
-      renderAdminOffers();
-      showToast("تم حذف العرض");
-    }
+    window.deleteOffer = async function(id) {
+      try {
+        await deleteDoc(doc(db, "offers", id));
+        showToast("تم حذف العرض");
+      } catch (err) {
+        showToast("تعذر حذف العرض");
+      }
+    };
 
     function renderAdminOffers() {
       const container = document.getElementById("adminOffersList");
@@ -1748,14 +1788,15 @@
         const matchCat = state.selectedCategory === "الكل" || p.category === state.selectedCategory;
         const q = state.searchQuery.trim().toLowerCase();
         const matchSearch = !q ||
-          p.name.toLowerCase().includes(q) ||
-          p.desc.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q);
+          (p.name || "").toLowerCase().includes(q) ||
+          (p.desc || "").toLowerCase().includes(q) ||
+          (p.category || "").toLowerCase().includes(q);
         return matchCat && matchSearch;
       });
 
       if (state.sortBy === "priceAsc") list.sort((a, b) => a.price - b.price);
       else if (state.sortBy === "priceDesc") list.sort((a, b) => b.price - a.price);
+      else list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
       if (!list.length) {
         grid.innerHTML = `
@@ -1829,9 +1870,10 @@
     });
 
     /* Product Details & Comments */
-    function openProductModal(prodId) {
+    window.openProductModal = function(prodId) {
       const p = state.products.find((item) => item.id === prodId);
       if (!p) return;
+      state.activeProductModalId = prodId;
       const imgs = getProductImages(p);
       const out = isOutOfStock(p);
       const comments = p.comments || [];
@@ -1897,34 +1939,39 @@
       `;
 
       openModal("productModal");
-    }
+    };
 
-    function switchGalleryImg(src, thumbEl) {
+    window.switchGalleryImg = function(src, thumbEl) {
       document.getElementById("mainGalleryImg").src = src;
       document.querySelectorAll(".gallery-thumbs img").forEach((img) => img.classList.remove("active"));
       thumbEl.classList.add("active");
-    }
+    };
 
-    function addProductComment(e, prodId) {
+    window.addProductComment = async function(e, prodId) {
       e.preventDefault();
       if (!state.currentUser) return;
       const p = state.products.find((item) => item.id === prodId);
       if (!p) return;
-      p.comments = p.comments || [];
-      p.comments.unshift({
-        userName: state.currentUser.name,
-        rating: Number(document.getElementById("commentRating").value),
-        text: document.getElementById("commentText").value.trim(),
-        date: new Date().toLocaleDateString("ar-EG")
-      });
-      persistAll();
-      renderProducts();
-      openProductModal(prodId);
-      showToast("تم إضافة تعليقك");
-    }
+      const updatedComments = [
+        {
+          userName: state.currentUser.name,
+          rating: Number(document.getElementById("commentRating").value),
+          text: document.getElementById("commentText").value.trim(),
+          date: new Date().toLocaleDateString("ar-EG")
+        },
+        ...(p.comments || [])
+      ];
+
+      try {
+        await updateDoc(doc(db, "products", prodId), { comments: updatedComments });
+        showToast("تم إضافة تعليقك");
+      } catch (err) {
+        showToast("تعذر إضافة التعليق");
+      }
+    };
 
     /* Cart & Orders */
-    function addToCart(prodId) {
+    window.addToCart = function(prodId) {
       const p = state.products.find((item) => item.id === prodId);
       if (!p || isOutOfStock(p)) {
         showToast("المنتج غير متوفر حالياً");
@@ -1941,12 +1988,12 @@
       if (existing) existing.qty += 1;
       else state.cart.push({ id: p.id, name: p.name, price: p.price, qty: 1, image: getProductImages(p)[0] });
 
-      persistAll();
+      persistLocal();
       updateCartBadge();
       showToast("تمت الإضافة إلى السلة");
-    }
+    };
 
-    function changeCartQty(prodId, delta) {
+    window.changeCartQty = function(prodId, delta) {
       const item = state.cart.find((c) => c.id === prodId);
       const prod = state.products.find((p) => p.id === prodId);
       if (!item) return;
@@ -1961,10 +2008,10 @@
         item.qty = nextQty;
       }
 
-      persistAll();
+      persistLocal();
       updateCartBadge();
       renderCart();
-    }
+    };
 
     function updateCartBadge() {
       const totalItems = state.cart.reduce((sum, i) => sum + i.qty, 0);
@@ -1998,7 +2045,7 @@
       `).join("");
     }
 
-    function checkoutCart() {
+    window.checkoutCart = async function() {
       if (!state.cart.length) {
         showToast("السلة فارغة");
         return;
@@ -2010,47 +2057,62 @@
         return;
       }
 
-      const total = state.cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-      const order = {
-        id: Math.floor(100000 + Math.random() * 900000).toString(),
-        customerName: state.currentUser.name,
-        customerPhone: state.currentUser.phone,
-        customerAddress: state.currentUser.address,
-        items: state.cart.map((i) => ({ ...i })),
-        total,
-        status: "قيد المراجعة",
-        date: new Date().toLocaleDateString("ar-EG")
-      };
+      const btn = document.getElementById("checkoutBtn");
+      btn.disabled = true;
 
-      order.items.forEach((item) => {
-        const prod = state.products.find((p) => p.id === item.id);
-        if (prod) {
-          prod.qty = Math.max(0, Number(prod.qty) - item.qty);
-          if (prod.qty === 0) prod.stockStatus = "out_of_stock";
+      try {
+        const orderId = Math.floor(100000 + Math.random() * 900000).toString();
+        const total = state.cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+        const order = {
+          id: orderId,
+          customerName: state.currentUser.name,
+          customerPhone: state.currentUser.phone,
+          customerAddress: state.currentUser.address,
+          items: state.cart.map((i) => ({ ...i })),
+          total,
+          status: "قيد المراجعة",
+          date: new Date().toLocaleDateString("ar-EG"),
+          createdAt: Date.now()
+        };
+
+        await setDoc(doc(db, "orders", orderId), order);
+
+        for (const item of order.items) {
+          const prod = state.products.find((p) => p.id === item.id);
+          if (prod) {
+            const nextQty = Math.max(0, Number(prod.qty) - item.qty);
+            await updateDoc(doc(db, "products", prod.id), {
+              qty: nextQty,
+              stockStatus: nextQty === 0 ? "out_of_stock" : prod.stockStatus
+            });
+          }
         }
-      });
 
-      state.orders.unshift(order);
-      state.cart = [];
-      persistAll();
-      updateCartBadge();
-      renderCart();
-      renderProducts();
-      closeAllDrawers();
-      showToast("تم تسجيل طلبك بنجاح #" + order.id);
-    }
+        state.cart = [];
+        persistLocal();
+        updateCartBadge();
+        renderCart();
+        closeAllDrawers();
+        showToast("تم تسجيل طلبك بنجاح #" + orderId);
+      } catch (err) {
+        showToast("تعذر إرسال الطلب");
+      } finally {
+        btn.disabled = false;
+      }
+    };
 
     /* Admin Dashboard */
-    function openAdminModal(tab = "products") {
+    window.openAdminModal = function(tab = "products") {
       if (!isAdminUser()) {
         openAuthModal("login");
         return;
       }
       switchAdminTab(tab);
       openModal("adminModal");
-    }
+    };
 
-    function switchAdminTab(tab) {
+    window.switchAdminTab = function(tab) {
+      state.activeAdminTab = tab;
       document.getElementById("admTabProducts").classList.toggle("active", tab === "products");
       document.getElementById("admTabOrders").classList.toggle("active", tab === "orders");
       document.getElementById("admTabOffers").classList.toggle("active", tab === "offers");
@@ -2062,15 +2124,15 @@
       if (tab === "products") renderAdminProducts();
       if (tab === "orders") renderAdminOrders();
       if (tab === "offers") renderAdminOffers();
-    }
+    };
 
-    function previewImageSlot(idx) {
+    window.previewImageSlot = function(idx) {
       const urlVal = document.getElementById(`prodImgUrl${idx}`).value.trim();
       if (urlVal) state.formImages[idx] = urlVal;
       document.getElementById(`prodImgPreview${idx}`).src = state.formImages[idx] || FALLBACK_IMG;
-    }
+    };
 
-    function handleImageFile(idx, input) {
+    window.handleImageFile = function(idx, input) {
       const file = input.files && input.files[0];
       if (!file) return;
       const reader = new FileReader();
@@ -2080,9 +2142,9 @@
         document.getElementById(`prodImgPreview${idx}`).src = reader.result;
       };
       reader.readAsDataURL(file);
-    }
+    };
 
-    function resetProductForm() {
+    window.resetProductForm = function() {
       document.getElementById("productForm").reset();
       document.getElementById("editProductId").value = "";
       document.getElementById("productFormHeading").textContent = "إضافة منتج جديد";
@@ -2090,11 +2152,14 @@
       [0, 1, 2].forEach((i) => {
         document.getElementById(`prodImgPreview${i}`).src = FALLBACK_IMG;
       });
-    }
+    };
 
-    function saveProduct(e) {
+    window.saveProduct = async function(e) {
       e.preventDefault();
       if (!isAdminUser()) return;
+
+      const btn = document.getElementById("saveProductBtn");
+      btn.disabled = true;
 
       const editId = document.getElementById("editProductId").value;
       const imgs = [0, 1, 2].map((i) => {
@@ -2106,37 +2171,34 @@
       let stockStatus = document.getElementById("prodStockStatus").value;
       if (qty <= 0) stockStatus = "out_of_stock";
 
+      const existingProd = editId ? state.products.find((p) => p.id === editId) : null;
+      const prodId = editId || ("prod_" + Date.now());
+
       const prodData = {
-        id: editId || ("prod_" + Date.now()),
+        id: prodId,
         name: document.getElementById("prodName").value.trim(),
         category: document.getElementById("prodCategory").value,
         price: Number(document.getElementById("prodPrice").value),
         qty,
         stockStatus,
         desc: document.getElementById("prodDesc").value.trim(),
-        images: imgs.length ? imgs : [FALLBACK_IMG]
+        images: imgs.length ? imgs : [FALLBACK_IMG],
+        comments: existingProd ? (existingProd.comments || []) : [],
+        createdAt: existingProd ? (existingProd.createdAt || Date.now()) : Date.now()
       };
 
-      if (editId) {
-        const idx = state.products.findIndex((p) => p.id === editId);
-        if (idx !== -1) {
-          prodData.comments = state.products[idx].comments || [];
-          state.products[idx] = prodData;
-        }
-        showToast("تم تعديل المنتج");
-      } else {
-        prodData.comments = [];
-        state.products.unshift(prodData);
-        showToast("تم إضافة المنتج");
+      try {
+        await setDoc(doc(db, "products", prodId), prodData);
+        showToast(editId ? "تم تعديل المنتج" : "تم إضافة المنتج");
+        resetProductForm();
+      } catch (err) {
+        showToast("تعذر حفظ المنتج (تحقق من حجم الصورة أو قواعد Firestore)");
+      } finally {
+        btn.disabled = false;
       }
+    };
 
-      persistAll();
-      resetProductForm();
-      renderProducts();
-      renderAdminProducts();
-    }
-
-    function editProduct(id) {
+    window.editProduct = function(id) {
       const p = state.products.find((item) => item.id === id);
       if (!p) return;
 
@@ -2155,17 +2217,19 @@
         document.getElementById(`prodImgUrl${i}`).value = val.startsWith("data:") ? "" : val;
         document.getElementById(`prodImgPreview${i}`).src = val || FALLBACK_IMG;
       });
-    }
+    };
 
-    function deleteProduct(id) {
-      state.products = state.products.filter((p) => p.id !== id);
-      state.cart = state.cart.filter((c) => c.id !== id);
-      persistAll();
-      updateCartBadge();
-      renderProducts();
-      renderAdminProducts();
-      showToast("تم حذف المنتج");
-    }
+    window.deleteProduct = async function(id) {
+      try {
+        await deleteDoc(doc(db, "products", id));
+        state.cart = state.cart.filter((c) => c.id !== id);
+        persistLocal();
+        updateCartBadge();
+        showToast("تم حذف المنتج");
+      } catch (err) {
+        showToast("تعذر حذف المنتج");
+      }
+    };
 
     function renderAdminProducts() {
       const tbody = document.getElementById("adminProductsTableBody");
@@ -2242,7 +2306,7 @@
           <p style="font-size:0.88rem;margin-bottom:4px;"><strong>رقم التليفون:</strong> ${o.customerPhone}</p>
           <p style="font-size:0.88rem;margin-bottom:8px;"><strong>العنوان:</strong> ${o.customerAddress}</p>
           <div style="background:var(--bg-elevated);padding:10px;border-radius:10px;margin-bottom:8px;">
-            ${o.items.map((item) => `
+            ${(o.items || []).map((item) => `
               <div style="display:flex;justify-content:space-between;font-size:0.86rem;margin-bottom:4px;">
                 <span>${item.name} × ${item.qty}</span>
                 <strong>${formatEGP(item.price * item.qty)}</strong>
@@ -2257,21 +2321,51 @@
       `).join("");
     }
 
-    function updateOrderStatus(orderId, status) {
-      const order = state.orders.find((o) => o.id === orderId);
-      if (!order) return;
-      order.status = status;
-      persistAll();
-      showToast("تم تحديث حالة الطلب #" + orderId);
+    window.updateOrderStatus = async function(orderId, status) {
+      try {
+        await updateDoc(doc(db, "orders", orderId), { status });
+        showToast("تم تحديث حالة الطلب #" + orderId);
+      } catch (err) {
+        showToast("تعذر تحديث حالة الطلب");
+      }
+    };
+
+    /* Realtime Firestore Listeners */
+    function initRealtimeListeners() {
+      onSnapshot(collection(db, "products"), (snap) => {
+        state.products = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderProducts();
+        if (isAdminUser() && state.activeAdminTab === "products") renderAdminProducts();
+        if (state.activeProductModalId) {
+          const stillExists = state.products.some((p) => p.id === state.activeProductModalId);
+          if (stillExists) openProductModal(state.activeProductModalId);
+          else closeModal("productModal");
+        }
+      });
+
+      onSnapshot(collection(db, "offers"), (snap) => {
+        state.offers = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderOffers();
+        if (isAdminUser() && state.activeAdminTab === "offers") renderAdminOffers();
+      });
+
+      onSnapshot(collection(db, "orders"), (snap) => {
+        state.orders = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        if (isAdminUser() && state.activeAdminTab === "orders") renderAdminOrders();
+        if (state.currentUser && !isAdminUser() && state.activeAccountTab === "orders") renderUserOrders();
+      });
     }
 
     /* Init */
     applyTheme();
     updateAuthUI();
     updateCartBadge();
-    renderOffers();
-    renderProducts();
     resetProductForm();
+    renderProducts();
+    renderOffers();
+    initRealtimeListeners();
   </script>
 </body>
 </html>
